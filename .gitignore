@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# build output (the app itself is built in ~/Library/Caches/XEQ-build, see scripts/build_app.sh)
+native/build/
+build/
+dist/
+out/
+*.tmp
+
+# macOS
+.DS_Store

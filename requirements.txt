@@ -1,0 +1,7 @@
+# Python 3.11 venv: /Library/Frameworks/Python.framework/Versions/3.11/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+pyobjc-framework-AVFoundation==13.1
+pyobjc-framework-CoreAudio==13.1
+pyobjc-framework-ServiceManagement==13.1   # Open at login (src/login.py)
+numpy==2.4.6
+pywebview==5.4
+py2app==0.28.8   # only for scripts/build_app.sh

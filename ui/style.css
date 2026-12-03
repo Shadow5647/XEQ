@@ -1,0 +1,351 @@
+/*
+ * XEQ UI: one flat (2D) theme for the whole app. No shadows, gradients or textures.
+ * Every colour comes from the tokens below; every control uses the same shapes:
+ * 6 px rounded boxes on --surface, 1 accent colour, thin --line strokes.
+ * (Icons in ui/icons.js are from eqMac, Apache-2.0: see ui/NOTICE.)
+ */
+
+:root {
+  --bg: #17181a;          /* window */
+  --surface: #222326;     /* boxes, tracks */
+  --surface-2: #2c2d31;   /* hover, knob face */
+  --line: #2a2b2f;        /* separators */
+  --track: #34363b;       /* empty part of sliders/knobs */
+  --text: #e6e7e9;
+  --muted: #8b8f95;
+  --faint: #5c6066;
+  --accent: #4dad82;          /* theme colour (Settings > colour button, top right) */
+  --accent-dim: rgba(77, 173, 130, .22);
+  --accent-faint: rgba(77, 173, 130, .12);
+  --accent-text: #6fd0a3;
+  --on-accent: #ffffff;       /* text/marks drawn ON the theme colour */
+  --danger: #e5484d;
+  --amber: #d9a441;
+  --radius: 6px;
+}
+
+:root[data-accent="red"]    { --accent: #e5484d; --accent-dim: rgba(229, 72, 77, .22);   --accent-faint: rgba(229, 72, 77, .12);   --accent-text: #f2797d; --on-accent: #ffffff; }
+:root[data-accent="yellow"] { --accent: #e3b341; --accent-dim: rgba(227, 179, 65, .22);  --accent-faint: rgba(227, 179, 65, .12);  --accent-text: #f0cd6e; --on-accent: #17181a; }
+:root[data-accent="blue"]   { --accent: #4a90e2; --accent-dim: rgba(74, 144, 226, .22);  --accent-faint: rgba(74, 144, 226, .12);  --accent-text: #7fb2ef; --on-accent: #ffffff; }
+:root[data-accent="white"]  { --accent: #e6e7e9; --accent-dim: rgba(230, 231, 233, .18); --accent-faint: rgba(230, 231, 233, .09); --accent-text: #f4f5f6; --on-accent: #17181a; }
+
+* { box-sizing: border-box; }
+*::-webkit-scrollbar { display: none; }
+
+html { overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior: none; }  /* scrolls only if the app is taller than the screen; no rubber-band bounce */
+html, body {
+  margin: 0;
+  width: 100%;
+  min-height: 100%;
+  overscroll-behavior: none;
+  background: var(--bg);
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+button:focus { outline: none; }
+:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app { position: relative; width: 400px; background: var(--bg); }
+
+/* Disabled: dimmed, never a different style */
+.disabled { opacity: .4; }
+.app.off .section:not(.outputs) .section-body,
+.app.off .section-tools > :not(.collapse) { opacity: .4; }
+
+.caption { font-size: 10px; letter-spacing: .6px; color: var(--muted); text-transform: uppercase; text-align: center; }
+.chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 52px; height: 20px; padding: 0 8px;
+  border-radius: 4px; background: var(--surface);
+  color: var(--accent-text); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- header ---------------- */
+
+.header {
+  height: 30px;
+  padding: 0 12px 0 14px;  /* = .section-head, so the columns line up */
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.header-side { flex: 0 0 90px; display: flex; align-items: center; gap: 7px; }
+.header-side.right { gap: 10px; }  /* = .section-tools */
+.header-side.right { justify-content: flex-end; }
+.header .title { flex: 1; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--text); }
+.header .version { margin-left: 6px; font-size: 9px; font-weight: 400; letter-spacing: .3px; color: var(--muted); }
+.dot-button { width: 12px; height: 12px; border-radius: 50%; background: var(--track); display: inline-flex; align-items: center; justify-content: center; }
+.dot-button svg { fill: var(--bg); opacity: 0; }
+.header-side:hover .dot-button svg { opacity: 1; }
+.dot-button:hover { background: var(--muted); }
+
+/* theme colour button (same size and column as the section hide buttons) + its menu */
+.color-button { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; }
+.color-button:hover { background: var(--surface); }
+.color-button .swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.color-menu {
+  position: absolute; top: 34px; right: 8px; z-index: 40; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--track);
+}
+.color-menu .swatches { display: flex; gap: 8px; }
+.color-menu .swatches button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; }
+.color-menu .swatches button.selected { border-color: var(--text); }
+.color-menu .swatches button span { display: block; width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--surface); }
+/* settings under the colours: open at login, keyboard shortcuts (+ their keys), EQ per output device */
+.color-menu { width: 214px; }
+.color-menu .menu-line { height: 1px; margin: 1px -10px; background: var(--track); }
+.color-menu .checkbox { color: var(--text); }
+.color-menu .menu-hint { margin: -4px 0 0 20px; font-size: 10px; color: var(--amber); }
+.color-menu .menu-hint.error { color: var(--danger); }
+.shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: -2px 0 0 20px; font-size: 10px; }
+.shortcut-list .keys { color: var(--accent-text); font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.shortcut-list .keys.taken { color: var(--danger); text-decoration: line-through; }
+.shortcut-list .what { color: var(--muted); }
+
+
+/* ---------------- sections ---------------- */
+
+.section { border-bottom: 1px solid var(--line); }
+.section-head { height: 34px; padding: 0 12px 0 14px; display: flex; align-items: center; justify-content: space-between; }
+.section-title { font-size: 11px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--text); }
+.section-tools { display: flex; align-items: center; gap: 10px; }
+.section-body { padding: 2px 14px 14px; }
+.collapse { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
+.collapse svg { fill: var(--muted); transform: rotate(90deg); transition: transform .15s; }
+.collapse:hover { background: var(--surface); }
+.collapse.closed svg { transform: rotate(0deg); }
+.empty { color: var(--muted); font-size: 11px; text-align: center; padding: 2px 0; }
+
+/* segmented control (EQ type) */
+.segmented { display: flex; padding: 2px; border-radius: var(--radius); background: var(--surface); }
+.segmented button { height: 20px; padding: 0 9px; border-radius: 4px; font-size: 11px; color: var(--muted); }
+.segmented button:hover { color: var(--text); }
+.segmented button.active { background: var(--surface-2); color: var(--accent-text); }
+
+/* ---------------- toggle ---------------- */
+
+.toggle { width: 30px; height: 17px; border-radius: 9px; background: var(--track); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+.toggle .dot { position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--text); transition: transform .15s, background .15s; }
+.toggle.on { background: var(--accent); }
+.toggle.on .dot { transform: translateX(13px); background: var(--on-accent); }
+
+/* ---------------- checkbox ---------------- */
+
+.checkbox { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11px; color: var(--muted); }
+.checkbox .box { width: 14px; height: 14px; border-radius: 3px; background: var(--track); display: inline-flex; align-items: center; justify-content: center; }
+.checkbox .box svg { width: 10px; height: 10px; stroke: transparent; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.checkbox.checked .box { background: var(--accent); }
+.checkbox.checked .box svg { stroke: var(--on-accent); }
+.checkbox .text:empty { display: none; }
+
+/* ---------------- buttons ---------------- */
+
+.icon-btn { width: 24px; height: 24px; flex: none; border-radius: var(--radius); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn svg { fill: var(--accent-text); stroke: var(--accent-text); }
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn.plus svg { transform: rotate(45deg); }
+#xp-prev svg { transform: rotate(180deg); }
+.icon-btn.disabled, .icon-btn.off-state { cursor: default; background: var(--surface); }
+.icon-btn.disabled svg, .icon-btn.off-state svg { fill: var(--faint); stroke: var(--faint); }
+
+.button { height: 26px; padding: 0 14px; border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 11px; }
+.button:hover { background: var(--surface-2); }
+.button.on { background: var(--accent); color: var(--on-accent); }
+.button.on:hover { background: var(--accent); }
+
+/* ---------------- dropdown ---------------- */
+
+.field { display: flex; align-items: center; gap: 10px; }
+.field > .caption { flex: none; width: 86px; text-align: left; }
+.dropdown { position: relative; flex: 1; min-width: 0; }
+.dropdown-button {
+  height: 26px; width: 100%; position: relative; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; cursor: pointer;
+}
+.dropdown-button:hover { background: var(--surface-2); }
+.dropdown-button .lead { position: absolute; left: 9px; top: 0; bottom: 0; display: flex; align-items: center; }
+.dropdown-button .lead svg { fill: var(--accent-text); }
+.dropdown-button .value { padding: 0 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dropdown-button .arrows { position: absolute; right: 5px; top: 0; bottom: 0; width: 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.dropdown-button .arrow { display: flex; padding: 1px 3px; }
+.dropdown-button .arrow svg { width: 7px; height: 7px; fill: var(--muted); }
+.dropdown-button .arrow.up svg { transform: rotate(-90deg); }
+.dropdown-button .arrow.down svg { transform: rotate(90deg); }
+.dropdown-button .arrow:hover svg { fill: var(--accent-text); }
+.select-box {
+  position: absolute; left: 0; right: 0; z-index: 20; padding: 4px; overflow-y: auto;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--track);
+}
+.select-box .item { display: flex; align-items: center; gap: 7px; height: 22px; padding: 0 8px; border-radius: 4px; color: var(--text); cursor: pointer; }
+.select-box .item svg { fill: var(--accent-text); flex: none; }
+.select-box .item .text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.select-box .item .hint { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.select-box .item:hover, .select-box .item.active { background: var(--surface-2); }
+.select-box .item.selected { background: var(--accent-dim); color: var(--accent-text); }
+.select-box .item.muted { color: var(--muted); cursor: default; font-style: italic; background: none; }
+
+/* ---------------- knob (flat ring) ---------------- */
+
+.knob { position: relative; touch-action: none; cursor: grab; flex: none; }
+.knob.dragging { cursor: grabbing; }
+.knob svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.knob .track, .knob .value { fill: none; stroke-width: 8; stroke-linecap: round; }
+.knob .track { stroke: var(--track); }
+.knob .value { stroke: var(--accent); }
+.knob .face { fill: var(--surface-2); }
+.knob .needle { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.knob:focus-visible { outline: none; }
+.knob:focus-visible .face { fill: #383a3f; }
+
+/* ---------------- sliders ---------------- */
+
+/* horizontal */
+.flat-slider { position: relative; height: 16px; touch-action: none; cursor: pointer; }
+.flat-slider .track { position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: var(--track); }
+.flat-slider .fill { position: absolute; top: 6px; height: 4px; border-radius: 2px; background: var(--accent); }
+.flat-slider .notch { position: absolute; left: 50%; top: 3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--track); }
+.flat-slider .thumb { position: absolute; top: 0; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--text); border: 2px solid var(--bg); }
+.flat-slider.from-min .notch { display: none; }
+
+/* vertical EQ fader with a live loudness bar behind it */
+.vslider { position: relative; width: 28px; touch-action: none; cursor: pointer; }
+.vslider .level { position: absolute; left: 4px; right: 4px; top: 0; bottom: 0; border-radius: 4px; background: var(--surface); overflow: hidden; }
+.vslider .level-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent); opacity: .38; transition: height .08s linear; }  /* one solid colour, dimmed, no top edge */
+.vslider .track { position: absolute; left: 12px; width: 4px; top: 7px; bottom: 7px; border-radius: 2px; background: var(--track); }
+.vslider .fill { position: absolute; left: 12px; width: 4px; border-radius: 2px; background: var(--text); opacity: .55; }
+.vslider .zero { position: absolute; left: 8px; width: 12px; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--muted); }
+.vslider .thumb { position: absolute; left: 3px; width: 22px; height: 12px; border-radius: 2px; background: var(--text); box-sizing: content-box; margin: -1px 0 0 -1px; border: 1px solid var(--bg); }
+.vslider .thumb::after { content: ''; position: absolute; left: 3px; right: 3px; top: 5px; height: 2px; border-radius: 1px; background: var(--bg); }  /* DJ-fader centre line */
+
+/* ---------------- visualizer ---------------- */
+
+/* Volume row: [volume knob] [balance knob] ... [visualizer on the right] */
+.vb-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.vb-knobs { display: flex; gap: 14px; }
+.vb-row .vb-col { flex: none; width: 66px; }
+.vb-row .vb-col .chip { min-width: 0; width: 66px; padding: 0 4px; }
+.scope { flex: 0 0 176px; border-radius: var(--radius); background: var(--surface); padding: 7px 7px 3px; }
+.scope-info { display: flex; justify-content: space-between; padding: 0 2px 5px; }
+.scope-info > div { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.scope-info .caption { font-size: 8px; letter-spacing: .5px; }
+.scope-info b { font-weight: 600; font-size: 11px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.viz { display: block; width: 100%; height: 86px; }
+
+/* ---------------- volume ---------------- */
+
+.vb-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* Stereo Width card under the knobs */
+.vol-extras { display: flex; gap: 10px; margin-top: 14px; }
+.extra { flex: 1; min-width: 0; padding: 9px 10px 10px; border-radius: var(--radius); background: var(--surface); }
+.width-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; }  /* title, slider, % on one line */
+.width-row .flat-slider { flex: 1; }
+.extra-title { font-size: 11px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.extra .chip { min-width: 48px; height: 18px; background: var(--surface-2); }
+
+/* ---------------- volume mixer ---------------- */
+
+#mixer-list { display: flex; flex-direction: column; gap: 4px; }
+.mixer-row { display: flex; align-items: center; gap: 9px; height: 26px; }
+.mixer-row .app-icon { width: 18px; height: 18px; flex: none; border-radius: 4px; }
+.mixer-row .app-icon.blank { background: var(--surface-2); }
+.mixer-row .name { width: 100px; flex: none; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mixer-row .name.idle { color: var(--muted); }
+.mixer-row .flat-slider { flex: 1; margin-right: 12px; }  /* room for the thumb before the % */
+.mixer-row .chip { min-width: 44px; }
+.mixer-row .mute svg { fill: var(--accent-text); }
+.mixer-row .mute.on { background: rgba(229, 72, 77, .18); }
+.mixer-row .mute.on svg { fill: var(--danger); }
+.mixer-row.muted .name, .mixer-row.muted .chip, .mixer-row.muted .flat-slider { opacity: .4; }
+
+/* ---------------- equalizer ---------------- */
+
+.presets { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.presets .dropdown { flex: 1; }
+.global-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.global-row .flat-slider { flex: 1; }
+.global-row .chip { width: 62px; min-width: 0; }  /* fixed width, same reason */
+.faders { display: flex; justify-content: space-between; }
+.fader { width: 36px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.fader .fader-value { width: 30px; height: 18px; line-height: 18px; border-radius: 4px; background: var(--surface);
+  text-align: center; font-size: 9.5px; color: var(--accent-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* a box narrower than its 36 px column: ~7 px between boxes, and a fixed width so the row never moves */
+
+.graph { display: block; height: 156px; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.graph svg { width: 100%; height: 100%; display: block; touch-action: none; }
+.graph .grid { stroke: var(--line); stroke-width: 1; }
+.graph .grid.zero { stroke: var(--track); }
+.graph .axis { fill: var(--faint); font-size: 7.5px; font-family: inherit; }
+.graph .spectrum { fill: var(--accent-faint); }
+.graph .area { fill: none; }
+.graph .curve { fill: none; stroke: var(--text); stroke-width: 1.8; }
+.graph .dot { cursor: grab; }
+.graph .dot .hit { fill: transparent; }
+.graph .dot circle:not(.hit) { fill: var(--surface-2); stroke: var(--accent); stroke-width: 1.5; }
+.graph .dot text { fill: var(--text); font-size: 8px; font-weight: 600; pointer-events: none; }
+.graph .dot.selected circle:not(.hit) { fill: var(--accent); stroke: var(--accent); }
+.graph .dot.selected text { fill: var(--on-accent); }
+.graph .dot.off { opacity: .35; }
+
+.band-editor { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.band-pick { display: flex; align-items: center; gap: 4px; }
+.band-no { min-width: 38px; }
+.band-editor #xp-type { flex: 1; }
+.band-values { display: flex; justify-content: space-between; margin-top: 10px; }
+.field-v { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.scrub { width: 76px; height: 24px; border-radius: var(--radius); background: var(--surface); color: var(--accent-text);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-variant-numeric: tabular-nums; cursor: ns-resize; touch-action: none; }
+.scrub:hover { background: var(--surface-2); }
+.scrub.na { color: var(--faint); }
+
+/* ---------------- spatial ---------------- */
+
+.controls { display: flex; justify-content: space-around; align-items: flex-start; margin-top: 14px; }
+.control { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 150px; }
+.decay { width: 132px; height: 76px; border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.decay svg { width: 100%; height: 100%; display: block; }
+.decay .grid { stroke: var(--line); stroke-width: 1; }
+.decay .tail { fill: var(--accent-dim); stroke: var(--accent); stroke-width: 1.2; }
+.decay .axis { fill: var(--faint); font-size: 7px; font-family: inherit; }
+
+/* ---------------- output + status ---------------- */
+
+.outputs { padding: 10px 12px 8px; border-bottom: 0; }
+.outputs-row { display: flex; align-items: center; gap: 10px; }
+.outputs-row .dropdown-button { height: 30px; }
+
+.meter { width: 96px; height: 30px; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 8px; border-radius: var(--radius); background: var(--surface); }
+.meter .row { display: flex; align-items: center; gap: 6px; }
+.meter .tag { font-size: 7px; letter-spacing: .6px; color: var(--muted); width: 16px; }
+.meter .leds { flex: 1; display: grid; grid-template-columns: repeat(14, 1fr); gap: 1.5px; height: 5px; }
+.meter .led { background: var(--track); border-radius: 1px; }
+.meter .led.lit { background: var(--accent); }
+.meter .led.lit.hot { background: var(--amber); }
+.meter .led.lit.clip { background: var(--danger); }
+.meter .error-text { display: none; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: var(--danger); }
+.meter.error { cursor: help; background: rgba(229, 72, 77, .14); }
+.meter.error .row { display: none; }
+.meter.error .error-text { display: block; }
+
+/* value boxes that reset on click (volume, balance, width, mixer apps): no hover look */
+.chip.resettable { cursor: default; }
+
+/* ---------------- preset name dialog ---------------- */
+
+.modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.dialog { width: 280px; padding: 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--track); }
+.dialog .title { font-size: 12px; font-weight: 600; margin-bottom: 10px; }
+.dialog .input { width: 100%; height: 28px; padding: 0 9px; border: 1px solid var(--track); border-radius: var(--radius); outline: none;
+  background: var(--bg); font: inherit; color: var(--text); -webkit-user-select: text; user-select: text; }
+.dialog .input:focus { border-color: var(--accent); }
+.dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

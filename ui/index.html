@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=400">
+  <title>XEQ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app off" id="app">
+
+    <header class="header pywebview-drag-region">
+      <div class="header-side">
+        <button class="dot-button" id="btn-quit" aria-label="Quit" data-icon="cross" data-size="7"></button>
+        <button class="dot-button" id="btn-minimize" aria-label="Minimize" data-icon="minus" data-size="7"></button>
+      </div>
+      <div class="title"><span id="title">XEQ</span><span class="version" id="version">ver. 0.1</span></div>
+      <div class="header-side right">
+        <div id="power" aria-label="Turn the app on or off" title="On / off"></div>
+        <button class="color-button" id="btn-color" title="Colour and settings" aria-label="Colour and settings"><span class="swatch"></span></button>
+      </div>
+      <!-- colour swatches (built in app.js), then the app settings -->
+      <div class="color-menu" id="color-menu" hidden>
+        <div class="menu-line"></div>
+        <div id="set-login"></div>
+        <div class="menu-hint" id="login-hint" hidden></div>
+        <div id="set-shortcuts"></div>
+        <div class="shortcut-list" id="shortcut-list"></div>
+        <div id="set-device-eq"></div>
+      </div>
+    </header>
+
+    <!-- Volume + Balance -->
+    <section class="section" id="volume">
+      <div class="section-head">
+        <div class="section-title">Volume</div>
+        <div class="section-tools"></div>
+      </div>
+      <div class="section-body">
+      <div class="vb-row">
+        <div class="vb-knobs">
+          <div class="vb-col">
+            <div id="vol-knob"></div>
+            <div class="chip" id="vol-chip">–</div>
+            <div class="caption">Volume</div>
+          </div>
+          <div class="vb-col">
+            <div id="bal-knob"></div>
+            <div class="chip" id="bal-chip">Center</div>
+            <div class="caption">Balance</div>
+          </div>
+        </div>
+        <div class="scope">
+          <div class="scope-info">
+            <div><span class="caption">Level</span><b id="info-level">–</b></div>
+            <div><span class="caption">Loudest</span><b id="info-freq">–</b></div>
+            <div><span class="caption">Peak</span><b id="info-peak">–</b></div>
+          </div>
+          <canvas class="viz" id="viz"></canvas>
+        </div>
+      </div>
+      <div class="vol-extras">
+        <div class="extra width-row">
+          <span class="extra-title">Stereo Width</span>
+          <div id="width-slider"></div>
+          <span class="chip" id="width-chip">100%</span>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- Volume Mixer: one volume per app -->
+    <section class="section" id="mixer">
+      <div class="section-head">
+        <div class="section-title">Volume Mixer</div>
+        <div class="section-tools"><button class="collapse" id="mixer-collapse" aria-label="Show or hide"></button></div>
+      </div>
+      <div class="section-body" id="mixer-body">
+        <div id="mixer-list"></div>
+        <div class="empty" id="mixer-empty">Apps show up here while they play sound.</div>
+      </div>
+    </section>
+
+    <!-- Equalizer -->
+    <section class="section" id="eq">
+      <div class="section-head">
+        <div class="section-title">Equalizer</div>
+        <div class="section-tools">
+          <div class="segmented" id="eq-tabs">
+            <button data-kind="advanced">Basic</button>     <!-- 10-band; internal id stays "advanced" -->
+            <button data-kind="expert">Advanced</button>    <!-- parametric; internal id stays "expert" -->
+          </div>
+          <div id="eq-toggle" aria-label="Equalizer on or off"></div>
+          <button class="collapse" id="eq-collapse" aria-label="Show or hide"></button>
+        </div>
+      </div>
+      <div class="section-body" id="eq-body">
+        <div class="presets">
+          <button class="icon-btn" id="preset-delete" title="Remove preset" data-icon="minus" data-size="9"></button>
+          <div id="eq-preset"></div>
+          <button class="icon-btn plus" id="preset-save" title="Save as preset" data-icon="cross" data-size="9"></button>
+        </div>
+
+        <div class="eq-view" id="eq-advanced">
+          <div class="global-row">
+            <div class="caption">Global</div>
+            <div id="adv-global"></div>
+            <div class="chip" id="adv-global-chip">0 dB</div>
+          </div>
+          <div class="faders" id="adv-faders"></div>
+        </div>
+
+        <div class="eq-view" id="eq-expert">
+          <div class="graph" id="xp-graph"></div>
+          <div class="band-editor">
+            <div class="band-pick">
+              <button class="icon-btn" id="xp-prev" title="Previous band" data-icon="triangle" data-size="7"></button>
+              <div class="chip band-no" id="xp-band">1</div>
+              <button class="icon-btn" id="xp-next" title="Next band" data-icon="triangle" data-size="7"></button>
+            </div>
+            <div id="xp-type"></div>
+            <div id="xp-on"></div>
+            <button class="icon-btn" id="xp-remove" title="Remove this band" data-icon="minus" data-size="9"></button>
+            <button class="icon-btn plus" id="xp-add" title="Add a band" data-icon="cross" data-size="9"></button>
+          </div>
+          <div class="band-values">
+            <div class="field-v"><div class="caption">Freq</div><div id="xp-freq"></div></div>
+            <div class="field-v"><div class="caption">Gain</div><div id="xp-gain"></div></div>
+            <div class="field-v"><div class="caption">Q (width)</div><div id="xp-q"></div></div>
+            <div class="field-v"><div class="caption">Global</div><div id="xp-global"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spatial Audio -->
+    <section class="section" id="spatial">
+      <div class="section-head">
+        <div class="section-title">Spatial Audio</div>
+        <div class="section-tools">
+          <div id="spatial-toggle" aria-label="Spatial Audio on or off"></div>
+          <button class="collapse" id="spatial-collapse" aria-label="Show or hide"></button>
+        </div>
+      </div>
+      <div class="section-body" id="spatial-body">
+        <div class="field">
+          <div class="caption">Environment</div>
+          <div id="environment"></div>
+        </div>
+        <div class="controls">
+          <div class="control">
+            <div id="mix-knob"></div>
+            <div class="chip" id="mix-chip">50%</div>
+            <div class="caption">Dry / Wet</div>
+          </div>
+          <div class="control">
+            <div class="decay" id="decay"></div>
+            <div class="chip" id="decay-chip">–</div>
+            <div class="caption">Echo length</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output -->
+    <footer class="section outputs">
+      <div class="outputs-row">
+        <div id="output"></div>
+        <div class="meter" id="meter"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="components.js"></script>
+  <script src="mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

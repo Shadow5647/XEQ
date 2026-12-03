@@ -1,0 +1,22 @@
+XEQ user interface
+==================
+
+The visual design (flat theme, ui/style.css) and all components are our own.
+Some parts come from eqMac by Bitgapp (https://github.com/bitgapp/eqMac), licensed under the
+Apache License 2.0 (copy in LICENSE-eqMac.txt). XEQ is not affiliated with or endorsed by eqMac.
+
+From eqMac's open-source code (github.com/bitgapp/eqMac):
+- ui/icons.js: the SVG icons XEQ uses, from modules/components/src/components/icon/icons.ts (unchanged markup)
+- src/eq_presets.py: the 22 Advanced EQ presets from
+  native/app/Source/Audio/Effects/Equalizers/Advanced/AdvancedEqualizerDefaultPresets.swift (values unchanged)
+- Behaviour, re-implemented in our own code: knob drag/scroll and stick-to-centre, dropdown with
+  step arrows, 10-band EQ layout (32 Hz .. 16 kHz, 0.5-octave bands), volume knob 0..2 with boost
+
+What we changed / added:
+- Everything is plain JavaScript (eqMac's UI is Angular/TypeScript); flat 2D look instead of
+  eqMac's skeuomorphic one (no eqMac knob/fader graphics are used any more)
+- New: Volume Mixer rows, Expert EQ graph + band editor, live loudness per frequency
+  (EQ faders and Expert graph), echo-length screen, level meter, output picker, preset dialog
+
+Not used: eqMac's shipped Pro UI (Resources/Embedded/ui.zip, package "eqmac-front"), which has
+no open-source licence, and Apple's SF Pro font that eqMac embeds.
