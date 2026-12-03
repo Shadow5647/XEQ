@@ -35,7 +35,8 @@ def _u32(obj, sel):
 def audio_processes():
     """[{obj, pid, bundle_id, playing}] for every process Core Audio knows (except us)."""
     size = _data_size(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyProcessObjectList)
-    objs = struct.unpack(f"<{size // 4}I", get_property(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyProcessObjectList, size))
+    raw = get_property(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyProcessObjectList, size)
+    objs = struct.unpack(f"<{len(raw) // 4}I", raw)  # count what came back: a process can quit in between
     me = os.getpid()
     out = []
     for o in objs:

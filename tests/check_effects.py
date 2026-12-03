@@ -147,5 +147,26 @@ check("visualizer: 24 bars, the 1 kHz sine peaks in the bar around 1 kHz at -6 d
       f"bar {peak_bar} ({VISUAL[peak_bar]:.0f} Hz) = {vis[peak_bar]} dB")
 check("spectrum: silence reads the floor", max(octave_levels(np.zeros(8192), 44100)) <= -99, "")
 
+# Just after the start the helper holds fewer samples than asked: it copies them to the front.
+import ctypes  # noqa: E402
+
+import tapbridge  # noqa: E402
+
+
+class FakeLib:
+    def tb_read_recent(self, _h, dst, n):
+        have = np.arange(1, 1001, dtype=np.float32)  # 1000 samples so far
+        ctypes.memmove(dst, have.ctypes.data, have.nbytes)
+        return len(have)
+
+
+tapbridge._lib = FakeLib()
+bridge = object.__new__(tapbridge.TapBridge)
+bridge._h = 1
+x = bridge.read_recent(8192)
+check("analyzer: just after the start, the samples there are come last, silence before them",
+      len(x) == 8192 and not x[:-1000].any() and list(x[-1000:]) == list(range(1, 1001)),
+      f"{len(x)} samples, the last one = {x[-1]:.0f} (should be 1000)")
+
 print("ALL PASSED" if all(checks) else f"{checks.count(False)} FAILED")
 sys.exit(0 if all(checks) else 1)

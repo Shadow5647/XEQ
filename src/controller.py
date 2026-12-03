@@ -26,6 +26,7 @@ import os
 import re
 import threading
 import time
+import traceback
 import uuid
 
 from capture import OutputUnavailable, real_output_device
@@ -103,18 +104,35 @@ def db(x):
     return round(20 * math.log10(x), 1) if x > 1e-9 else -120.0
 
 
+def _same_kind(default, v):
+    """A saved value may replace a default only if it is the same kind (True stays a bool...)."""
+    if isinstance(default, bool) or isinstance(v, bool):
+        return isinstance(default, bool) and isinstance(v, bool)
+    if isinstance(default, (int, float)):
+        return isinstance(v, (int, float))
+    return isinstance(v, type(default))
+
+
+def _is_user_preset(p):
+    return isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("name"), str) \
+        and isinstance(p.get("values"), dict)
+
+
 def _merge(base, saved):
-    """DEFAULTS filled in with whatever valid keys the saved file has (any depth)."""
+    """DEFAULTS filled in with whatever valid keys the saved file has (any depth). A value of the
+    wrong kind (a hand-edited or broken file) keeps the default."""
     out = copy.deepcopy(base)
-    for k, v in (saved or {}).items():
-        if k not in out:
+    if not isinstance(saved, dict):
+        return out
+    for k, v in saved.items():
+        if k not in out or not _same_kind(out[k], v):
             continue
-        if k in FREE_FORM and isinstance(v, dict):
-            if k == "user_presets":
-                out[k] = {kk: list(v.get(kk, [])) for kk in out[k]}
-            else:
-                out[k] = copy.deepcopy(v)
-        elif isinstance(out[k], dict) and isinstance(v, dict):
+        if k == "user_presets":
+            out[k] = {kind: [p for p in v[kind] if _is_user_preset(p)] if isinstance(v.get(kind), list) else []
+                      for kind in out[k]}
+        elif k in FREE_FORM:
+            out[k] = copy.deepcopy(v)
+        elif isinstance(out[k], dict):
             out[k] = _merge(out[k], v)
         else:
             out[k] = v
@@ -536,9 +554,9 @@ class Controller:
     def _apply_mixer_gains(self):
         if self._live is None:
             return
-        self._live.bridge.set_stream_gain(0, 1.0)  # everything else
+        self._live.set_tap_gain(0, 1.0)  # everything else
         for i, (app_id, _) in enumerate(self._tapped, start=1):
-            self._live.bridge.set_stream_gain(i, self._app_gain(app_id))
+            self._live.set_tap_gain(i, self._app_gain(app_id))
 
     def _mixer_view(self, icons):
         apps = []
@@ -639,12 +657,12 @@ class Controller:
                 return
             self._probing = perm == "unknown"  # not asked yet: run unmuted & silent while macOS asks
             self._refresh_apps()
-            chain = EffectChain(self.settings)
             tapped = [] if self._probing else self._custom_groups()
-            live = LiveAudio(mute="unmuted" if self._probing else "muted", effects=[chain],
-                             output_volume=0.0 if self._probing else 1.0, apps=[list(b) for _, b in tapped])
             self._status = "starting"
             try:
+                chain = EffectChain(self.settings)
+                live = LiveAudio(mute="unmuted" if self._probing else "muted", effects=[chain],
+                                 output_volume=0.0 if self._probing else 1.0, apps=[list(b) for _, b in tapped])
                 live.__enter__()
             except Exception as e:  # report it in the UI, keep the app alive, retry later
                 self._status, self._error = "error", str(e)
@@ -669,37 +687,43 @@ class Controller:
         tick = 0
         while not self._stop.wait(1.0):
             tick += 1
-            with self._lock:
-                if tick % 3 == 0 or self._live is None:
-                    self._refresh_device()
-                self._refresh_apps()
-                if not self.settings["power"]:
-                    continue
-                if self._live is None:
-                    if self._status == "denied" and audio_capture_permission() == "denied":
-                        continue  # wait until the user allows XEQ in System Settings
-                    if self._audio and time.monotonic() - self._last_attempt >= RETRY_SECONDS:
-                        self._start()
-                    continue
-                if self._probing:  # macOS is asking the user right now
-                    perm = audio_capture_permission()
-                    if perm == "allowed":
-                        self._restart()  # now for real: muted taps, effects heard
-                    elif perm == "denied":
-                        self._stop_audio()
-                        self._status, self._error = "denied", ""
-                    continue
-                try:
-                    _, _, uid = default_output_device()
-                    rate = nominal_rate(self._live.tap.aggregate_id)
-                except OSError:
-                    continue
-                # Compare with the device the capture plays to, not self._device: that one was
-                # already re-read above every 3rd tick, which would hide a device change
-                if uid != self._live.tap.output_uid or is_eqmac_device(uid) or rate != self._rate:
-                    self._restart()
-                elif self._custom_groups() != self._tapped:  # a custom app started, or got a new helper
-                    self._restart()
+            try:
+                with self._lock:
+                    self._watch_tick(tick)
+            except Exception:  # one surprise must not stop the watcher: it keeps the sound following
+                traceback.print_exc()
+
+    def _watch_tick(self, tick):
+        if tick % 3 == 0 or self._live is None:
+            self._refresh_device()
+        self._refresh_apps()
+        if not self.settings["power"]:
+            return
+        if self._live is None:
+            if self._status == "denied" and audio_capture_permission() == "denied":
+                return  # wait until the user allows XEQ in System Settings
+            if self._audio and time.monotonic() - self._last_attempt >= RETRY_SECONDS:
+                self._start()
+            return
+        if self._probing:  # macOS is asking the user right now
+            perm = audio_capture_permission()
+            if perm == "allowed":
+                self._restart()  # now for real: muted taps, effects heard
+            elif perm == "denied":
+                self._stop_audio()
+                self._status, self._error = "denied", ""
+            return
+        try:
+            _, _, uid = default_output_device()
+            rate = nominal_rate(self._live.tap.aggregate_id)
+        except OSError:
+            return
+        # Compare with the device the capture plays to, not self._device: that one was
+        # already re-read above every 3rd tick, which would hide a device change
+        if uid != self._live.tap.output_uid or is_eqmac_device(uid) or rate != self._rate:
+            self._restart()
+        elif self._custom_groups() != self._tapped:  # a custom app started, or got a new helper
+            self._restart()
 
     # ---------- settings ----------
 
@@ -711,6 +735,8 @@ class Controller:
             return copy.deepcopy(DEFAULTS)
         if s["eq"]["type"] not in EQ_KINDS:  # e.g. "basic" from before it was removed
             s["eq"]["type"] = "advanced"
+        if s["spatial"]["preset"] not in PRESETS:  # a room that no longer exists
+            s["spatial"]["preset"] = DEFAULT_PRESET
         s["volume"]["boost"] = True  # the Boost checkbox was removed: boost is always available
         return s
 

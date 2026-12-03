@@ -22,7 +22,7 @@
 #include <string.h>
 
 #define TB_MAX_CH 8
-#define TB_MAX_STREAMS 32  // input streams = taps in the aggregate (Volume Mixer: one per app + the global one)
+#define TB_MAX_STREAMS 32  // aggregate input streams: the output device's own inputs (if any), then the taps
 #define TB_RING 16384      // recent output samples (mono) for the spectrum analyzer; power of two
 
 enum {
@@ -330,7 +330,7 @@ void tb_stats(void *h, TBStats *out) {
     out->last_error = atomic_load_explicit(&b->lastError, memory_order_relaxed);
 }
 
-// Volume Mixer: gain of input stream `index` (one stream per tap, in the aggregate's tap order).
+// Gain of input stream `index`: Volume Mixer taps, 0 for the output device's own inputs (src/live.py).
 void tb_set_stream_gain(void *h, uint32_t index, float gain) {
     TBBridge *b = (__bridge TBBridge *)h;
     if (index < TB_MAX_STREAMS) atomic_store_explicit(&b->streamGain[index], gain, memory_order_relaxed);

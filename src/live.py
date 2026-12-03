@@ -67,6 +67,8 @@ class LiveAudio:
             raise OSError(f"enableManualRenderingMode: {err.localizedDescription() if err else '?'}")
         self.engine = engine
         self.bridge = TapBridge(engine, self.tap.aggregate_id)
+        for i in range(self.tap.first_tap_stream):  # the output device's own inputs (a headset mic)
+            self.bridge.set_stream_gain(i, 0.0)     # are in the aggregate too: never play them
 
         chain = [engine.inputNode()]
         for fx in self.effects:
@@ -88,6 +90,10 @@ class LiveAudio:
 
     def stats(self):
         return self.bridge.stats()
+
+    def set_tap_gain(self, k, gain):
+        """Volume Mixer: gain of tap k (0 = everything else, 1.. = the `apps` groups in order)."""
+        self.bridge.set_stream_gain(self.tap.first_tap_stream + k, gain)
 
     def __exit__(self, *exc):
         if self.bridge is not None:

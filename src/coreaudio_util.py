@@ -40,6 +40,14 @@ def is_eqmac_device(uid):
     return uid.startswith("EQM")
 
 
+CAPTURE_NAME = "XEQ-Capture"  # our own private aggregate (capture.SystemTap); its UID starts with this
+
+
+def is_own_device(uid):
+    """XEQ's capture device: macOS lists it among our devices while XEQ is on. Never an output choice."""
+    return uid.startswith(CAPTURE_NAME + "-")
+
+
 # ---------------- output devices (for the Outputs dropdown and the Volume knob) ----------------
 
 OUTPUT = CA.kAudioObjectPropertyScopeOutput
@@ -81,9 +89,10 @@ def transport_icon(device_id):
 
 def list_output_devices():
     """Real output devices the user can pick: [{id, name, uid, icon}]. Skips eqMac's virtual
-    devices, Apple's hidden aggregates and anything without output streams."""
+    devices, our own capture device, Apple's hidden aggregates and anything without output streams."""
     size = _data_size(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyDevices)
-    ids = struct.unpack(f"<{size // 4}I", get_property(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyDevices, size))
+    raw = get_property(CA.kAudioObjectSystemObject, CA.kAudioHardwarePropertyDevices, size)
+    ids = struct.unpack(f"<{len(raw) // 4}I", raw)  # count what came back: a device can leave in between
     out = []
     for dev in ids:
         try:
@@ -94,7 +103,7 @@ def list_output_devices():
             name, uid = get_string(dev, CA.kAudioObjectPropertyName), get_string(dev, CA.kAudioDevicePropertyDeviceUID)
         except OSError:
             continue
-        if is_eqmac_device(uid) or name.startswith("CADefaultDeviceAggregate"):
+        if is_eqmac_device(uid) or is_own_device(uid) or name.startswith("CADefaultDeviceAggregate"):
             continue
         out.append({"id": dev, "name": name, "uid": uid, "icon": transport_icon(dev)})
     return out

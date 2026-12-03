@@ -1,5 +1,6 @@
 """Check the controller's logic without sound: EQ per output device, preset stepping, the
-menu-bar/shortcut toggles, and settings files from older versions.
+menu-bar/shortcut toggles, Volume Mixer streams, the device watcher, and settings files (older
+versions, damaged ones).
 
 No audio at all: Controller(audio=False), the output devices are fakes (headphones / speakers), and
 set_device_volume is blocked (the Volume knob would change the Mac's real volume).
@@ -9,8 +10,11 @@ set_device_volume is blocked (the Volume knob would change the Mac's real volume
 import copy
 import json
 import os
+import struct
 import sys
 import tempfile
+import time
+import types
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import controller as C  # noqa: E402
@@ -150,6 +154,54 @@ check("quick_state for the menu", c.quick_state() == {"power": pw, "eq": eq_on, 
 c.set_shortcuts(False)
 check("shortcuts switch saved in settings", c.settings["shortcuts"] == {"enabled": False})
 
+# ---------- Volume Mixer streams, our own device, the watcher ----------
+
+class FakeBridge:
+    def __init__(self):
+        self.gains = {}
+
+    def set_stream_gain(self, i, g):
+        self.gains[i] = g
+
+
+m = C.Controller(settings_path=os.path.join(tmp, "m.json"), audio=False)
+live = object.__new__(C.LiveAudio)
+live.tap, live.bridge = types.SimpleNamespace(first_tap_stream=1), FakeBridge()  # a headset: its mic = stream 0
+m.settings["mixer"]["apps"]["com.example.player"] = {"volume": 0.5, "muted": False}
+m._live, m._tapped = live, [("com.example.player", ("com.example.player",))]
+m._apply_mixer_gains()
+m._live = None
+check("Volume Mixer: gains go to the taps, after the output device's own input",
+      live.bridge.gains == {1: 1.0, 2: 0.5}, live.bridge.gains)
+
+import coreaudio_util  # noqa: E402
+check("our own capture device is never an output choice",
+      coreaudio_util.is_own_device("XEQ-Capture-6F1C") and not coreaudio_util.is_own_device("BuiltInSpeakerDevice"))
+
+w = C.Controller(settings_path=os.path.join(tmp, "w.json"), audio=False)
+calls, printed = [], []
+
+
+def flaky_list():
+    calls.append(1)
+    if len(calls) == 1:
+        raise struct.error("unpack requires a buffer of 40 bytes")  # a device left between two reads
+    return []
+
+
+C.list_output_devices, real_list = flaky_list, C.list_output_devices
+C.traceback, real_traceback = types.SimpleNamespace(print_exc=lambda: printed.append(1)), C.traceback
+w._watcher.start()
+deadline = time.monotonic() + 6.0  # one round per second: the error comes in round 1
+while len(calls) < 2 and time.monotonic() < deadline:
+    time.sleep(0.1)
+alive = w._watcher.is_alive()  # before asking it to stop
+w._stop.set()
+w._watcher.join(2.0)
+C.list_output_devices, C.traceback = real_list, real_traceback
+check("the device watcher keeps going after an unexpected error",
+      len(calls) >= 2 and printed == [1] and alive, f"{len(calls)} rounds, {len(printed)} error")
+
 # ---------- settings files ----------
 
 c._save_now()
@@ -168,6 +220,29 @@ with open(old_path, "w") as f:
 o = C.Controller(settings_path=old_path, audio=False)
 check("older settings file: new keys get their defaults",
       o.settings["shortcuts"] == {"enabled": True} and o.settings["device_eq"] == {"enabled": False, "current": "", "devices": {}})
+
+broken = {  # hand-edited or damaged: wrong kinds of values, a room that doesn't exist, junk presets
+    "power": "yes", "volume": [], "theme": None, "mixer": {"apps": "none"},
+    "eq": {"type": 5, "enabled": 1, "advanced": "flat"},
+    "spatial": {"preset": "medium-room", "mix": "loud", "enabled": False},
+    "user_presets": {"advanced": 5, "expert": [{"id": "u1", "name": "Ok", "values": {"global": 0.0, "bands": []}}, "junk"]},
+}
+broken_path = os.path.join(tmp, "broken.json")
+with open(broken_path, "w") as f:
+    json.dump(broken, f)
+b = C.Controller(settings_path=broken_path, audio=False).settings
+D = C.DEFAULTS
+check("broken settings file: bad values keep their defaults, good ones stay",
+      b["power"] is True and b["volume"] == D["volume"] and b["theme"] == D["theme"] and b["mixer"] == D["mixer"]
+      and b["eq"]["type"] == "advanced" and b["eq"]["enabled"] is True and b["eq"]["advanced"] == D["eq"]["advanced"]
+      and b["spatial"] == {**D["spatial"], "enabled": False}
+      and b["user_presets"] == {"advanced": [], "expert": [broken["user_presets"]["expert"][0]]},
+      json.dumps(b)[:300])
+try:
+    C.EffectChain(b)
+    check("broken settings file: the effects still build", True)
+except Exception as e:  # noqa: BLE001
+    check("broken settings file: the effects still build", False, repr(e))
 
 print("ALL PASSED" if all(checks) else f"{checks.count(False)} FAILED")
 sys.exit(0 if all(checks) else 1)

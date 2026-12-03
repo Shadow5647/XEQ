@@ -97,7 +97,7 @@ class TapBridge:
         return s
 
     def set_stream_gain(self, index, gain):
-        """Volume Mixer: gain of input stream `index` (one per tap, in tap-list order)."""
+        """Gain of the aggregate's input stream `index` (LiveAudio.set_tap_gain: which one is a tap)."""
         _lib.tb_set_stream_gain(self._h, index, float(gain))
 
     def set_output_gains(self, gains):
@@ -110,10 +110,12 @@ class TapBridge:
         _lib.tb_set_width(self._h, float(width))
 
     def read_recent(self, n=4096):
-        """The last n output samples (mono float32), for the spectrum analyzer."""
+        """The last n output samples (mono float32, oldest first), for the spectrum analyzer.
+        Just after the start the helper has fewer: it copies them to the front, and they move to
+        the end here (silence before them), so the length stays n."""
         out = np.zeros(n, dtype=np.float32)
         got = _lib.tb_read_recent(self._h, out.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), n)
-        return out[n - got:] if got < n else out
+        return out if got >= n else np.roll(out, n - got)
 
     def close(self):
         """Stops the real-time callback (synchronously) and frees the helper."""

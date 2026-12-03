@@ -21,7 +21,7 @@ import uuid
 
 import CoreAudio as CA
 
-from coreaudio_util import default_output_device, is_eqmac_device
+from coreaudio_util import CAPTURE_NAME, _data_size, default_output_device, is_eqmac_device
 
 MUTE = {"unmuted": CA.CATapUnmuted, "muted": CA.CATapMuted, "muted-when-tapped": CA.CATapMutedWhenTapped}
 
@@ -63,11 +63,14 @@ class SystemTap:
 
     `apps` (Volume Mixer): a list of bundle-ID groups, e.g. [["com.spotify.client"],
     ["com.google.Chrome", "com.google.Chrome.helper"]]. Each group gets its own tap = its own input
-    stream (1, 2, ...) so it can have its own gain; stream 0 is everything else. Taps select apps
-    by bundle ID (CATapDescription.bundleIDs), so they also catch processes that start later.
+    stream so it can have its own gain; tap 0 is everything else. Taps select apps by bundle ID
+    (CATapDescription.bundleIDs), so they also catch processes that start later.
+
+    The aggregate's input streams: first the output device's own inputs, if it has any (a USB
+    headset's microphone), then one stream per tap. `first_tap_stream` = where the taps start.
     """
 
-    def __init__(self, mute="unmuted", name="XEQ-Capture", apps=()):
+    def __init__(self, mute="unmuted", name=CAPTURE_NAME, apps=()):
         if mute not in MUTE:
             raise ValueError(f"mute must be one of {list(MUTE)}")
         self.mute = mute
@@ -76,6 +79,7 @@ class SystemTap:
         self.tap_ids = []
         self.aggregate_id = None
         self.output_uid = None  # the real device we play to (the watcher compares it with the default)
+        self.first_tap_stream = 0
 
     @property
     def tap_id(self):
@@ -93,8 +97,9 @@ class SystemTap:
         return str(desc.UUID().UUIDString())
 
     def __enter__(self):
-        _, _, out_uid = real_output_device()
+        out_id, _, out_uid = real_output_device()
         self.output_uid = out_uid
+        self.first_tap_stream = _data_size(out_id, CA.kAudioDevicePropertyStreams, CA.kAudioObjectPropertyScopeInput) // 4
 
         try:
             everything = CA.CATapDescription.alloc().initStereoGlobalTapButExcludeProcesses_([own_process_object()])
